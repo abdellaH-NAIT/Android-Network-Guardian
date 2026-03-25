@@ -21,7 +21,7 @@ export default function MonitorScreen() {
   const insets = useSafeAreaInsets();
   const isWeb = Platform.OS === "web";
 
-  const { alerts, stats, isEngineRunning, startEngine, stopEngine } = useIDS();
+  const { alerts, stats, isEngineRunning, startEngine, stopEngine, threatIntelStats } = useIDS();
   const recentAlerts = alerts.slice(0, 3);
 
   const topPad = isWeb ? 67 : insets.top;
@@ -152,6 +152,30 @@ export default function MonitorScreen() {
                 size={16}
                 color={stats.alertsPerSecond > 0 ? theme.danger : theme.textMuted}
               />
+            }
+          />
+        </View>
+
+        {/* Metrics Row 3 — Threat Intel */}
+        <View style={styles.metricsRow}>
+          <MetricCard
+            label="IOC Hits"
+            value={stats.threatIntelHits}
+            color={stats.threatIntelHits > 0 ? "#FF3B30" : theme.textMuted}
+            icon={
+              <MaterialCommunityIcons
+                name="shield-alert"
+                size={16}
+                color={stats.threatIntelHits > 0 ? "#FF3B30" : theme.textMuted}
+              />
+            }
+          />
+          <MetricCard
+            label="Intel Indicators"
+            value={threatIntelStats.totalEntries}
+            color={theme.accent}
+            icon={
+              <MaterialCommunityIcons name="database-alert" size={16} color={theme.accent} />
             }
           />
         </View>

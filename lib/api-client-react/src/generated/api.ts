@@ -18,10 +18,15 @@ import type {
 
 import type {
   Alert,
+  CheckIpRequest,
+  CheckIpResponse,
   CreateAlertRequest,
   GetAlertsParams,
+  GetThreatIntelParams,
   HealthStatus,
   IDSStats,
+  ThreatIntelEntry,
+  ThreatIntelStats,
   UpdateStatsRequest,
 } from "./api.schemas";
 
@@ -35,7 +40,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -603,3 +607,258 @@ export const useUpdateStats = <
 > => {
   return useMutation(getUpdateStatsMutationOptions(options));
 };
+
+/**
+ * @summary Get all threat intelligence entries
+ */
+export const getGetThreatIntelUrl = (params?: GetThreatIntelParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/threat-intel?${stringifiedParams}`
+    : `/api/threat-intel`;
+};
+
+export const getThreatIntel = async (
+  params?: GetThreatIntelParams,
+  options?: RequestInit,
+): Promise<ThreatIntelEntry[]> => {
+  return customFetch<ThreatIntelEntry[]>(getGetThreatIntelUrl(params), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetThreatIntelQueryKey = (params?: GetThreatIntelParams) => {
+  return [`/api/threat-intel`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetThreatIntelQueryOptions = <
+  TData = Awaited<ReturnType<typeof getThreatIntel>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetThreatIntelParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getThreatIntel>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetThreatIntelQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getThreatIntel>>> = ({
+    signal,
+  }) => getThreatIntel(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getThreatIntel>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetThreatIntelQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getThreatIntel>>
+>;
+export type GetThreatIntelQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get all threat intelligence entries
+ */
+
+export function useGetThreatIntel<
+  TData = Awaited<ReturnType<typeof getThreatIntel>>,
+  TError = ErrorType<unknown>,
+>(
+  params?: GetThreatIntelParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getThreatIntel>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetThreatIntelQueryOptions(params, options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Check if an IP matches threat intel
+ */
+export const getCheckIpUrl = () => {
+  return `/api/threat-intel/check`;
+};
+
+export const checkIp = async (
+  checkIpRequest: CheckIpRequest,
+  options?: RequestInit,
+): Promise<CheckIpResponse> => {
+  return customFetch<CheckIpResponse>(getCheckIpUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(checkIpRequest),
+  });
+};
+
+export const getCheckIpMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof checkIp>>,
+    TError,
+    { data: BodyType<CheckIpRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof checkIp>>,
+  TError,
+  { data: BodyType<CheckIpRequest> },
+  TContext
+> => {
+  const mutationKey = ["checkIp"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof checkIp>>,
+    { data: BodyType<CheckIpRequest> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return checkIp(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CheckIpMutationResult = NonNullable<
+  Awaited<ReturnType<typeof checkIp>>
+>;
+export type CheckIpMutationBody = BodyType<CheckIpRequest>;
+export type CheckIpMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Check if an IP matches threat intel
+ */
+export const useCheckIp = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof checkIp>>,
+    TError,
+    { data: BodyType<CheckIpRequest> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof checkIp>>,
+  TError,
+  { data: BodyType<CheckIpRequest> },
+  TContext
+> => {
+  return useMutation(getCheckIpMutationOptions(options));
+};
+
+/**
+ * @summary Get threat intel statistics
+ */
+export const getGetThreatIntelStatsUrl = () => {
+  return `/api/threat-intel/stats`;
+};
+
+export const getThreatIntelStats = async (
+  options?: RequestInit,
+): Promise<ThreatIntelStats> => {
+  return customFetch<ThreatIntelStats>(getGetThreatIntelStatsUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetThreatIntelStatsQueryKey = () => {
+  return [`/api/threat-intel/stats`] as const;
+};
+
+export const getGetThreatIntelStatsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getThreatIntelStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getThreatIntelStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetThreatIntelStatsQueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getThreatIntelStats>>
+  > = ({ signal }) => getThreatIntelStats({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getThreatIntelStats>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type GetThreatIntelStatsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getThreatIntelStats>>
+>;
+export type GetThreatIntelStatsQueryError = ErrorType<unknown>;
+
+/**
+ * @summary Get threat intel statistics
+ */
+
+export function useGetThreatIntelStats<
+  TData = Awaited<ReturnType<typeof getThreatIntelStats>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof getThreatIntelStats>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetThreatIntelStatsQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}

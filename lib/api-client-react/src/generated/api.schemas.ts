@@ -68,6 +68,38 @@ export interface UpdateStatsRequest {
   isRunning: boolean;
 }
 
+export interface ThreatIntelEntry {
+  id: number;
+  ip: string;
+  category: string;
+  description: string;
+  riskScore: number;
+  country: string;
+  isp: string;
+  tags: string[];
+  hitCount: number;
+  lastSeen: string;
+  addedAt: string;
+}
+
+export interface CheckIpRequest {
+  ip: string;
+}
+
+export interface CheckIpResponse {
+  matched: boolean;
+  entry?: ThreatIntelEntry;
+}
+
+export type ThreatIntelStatsCategoryCounts = { [key: string]: number };
+
+export interface ThreatIntelStats {
+  totalEntries: number;
+  totalHits: number;
+  categoryCounts: ThreatIntelStatsCategoryCounts;
+  topHitIp?: string;
+}
+
 export type GetAlertsParams = {
   limit?: number;
   severity?: GetAlertsSeverity;
@@ -82,3 +114,8 @@ export const GetAlertsSeverity = {
   high: "high",
   critical: "critical",
 } as const;
+
+export type GetThreatIntelParams = {
+  category?: string;
+  search?: string;
+};
