@@ -1,15 +1,18 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Android IDS API specification
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: alerts
+    description: IDS alert operations
+  - name: stats
+    description: IDS statistics operations
 paths:
   /healthz:
     get:
@@ -24,6 +27,104 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [alerts]
+      summary: Get all IDS alerts
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 100
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [low, medium, high, critical]
+      responses:
+        "200":
+          description: List of alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+    post:
+      operationId: createAlert
+      tags: [alerts]
+      summary: Create a new alert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAlertRequest"
+      responses:
+        "201":
+          description: Alert created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Alert"
+
+  /alerts/{id}:
+    delete:
+      operationId: deleteAlert
+      tags: [alerts]
+      summary: Delete an alert
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Alert deleted
+
+  /alerts/clear:
+    delete:
+      operationId: clearAlerts
+      tags: [alerts]
+      summary: Clear all alerts
+      responses:
+        "204":
+          description: All alerts cleared
+
+  /stats:
+    get:
+      operationId: getStats
+      tags: [stats]
+      summary: Get IDS statistics
+      responses:
+        "200":
+          description: Current IDS statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IDSStats"
+    post:
+      operationId: updateStats
+      tags: [stats]
+      summary: Update IDS statistics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateStatsRequest"
+      responses:
+        "200":
+          description: Updated stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IDSStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +135,114 @@ components:
       required:
         - status
 
+    Alert:
+      type: object
+      properties:
+        id:
+          type: integer
+        srcIp:
+          type: string
+        dstIp:
+          type: string
+        dstPort:
+          type: integer
+        protocol:
+          type: string
+        reason:
+          type: string
+        score:
+          type: number
+          format: float
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        timestamp:
+          type: string
+          format: date-time
+        packetSize:
+          type: integer
+      required:
+        - id
+        - srcIp
+        - dstIp
+        - dstPort
+        - protocol
+        - reason
+        - score
+        - severity
+        - timestamp
+        - packetSize
+
+    CreateAlertRequest:
+      type: object
+      properties:
+        srcIp:
+          type: string
+        dstIp:
+          type: string
+        dstPort:
+          type: integer
+        protocol:
+          type: string
+        reason:
+          type: string
+        score:
+          type: number
+          format: float
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        packetSize:
+          type: integer
+      required:
+        - srcIp
+        - dstIp
+        - dstPort
+        - protocol
+        - reason
+        - score
+        - severity
+        - packetSize
+
+    IDSStats:
+      type: object
+      properties:
+        packetsProcessed:
+          type: integer
+        alertsGenerated:
+          type: integer
+        packetsPerSecond:
+          type: number
+          format: float
+        alertsPerSecond:
+          type: number
+          format: float
+        lastPacketTime:
+          type: string
+          format: date-time
+        isRunning:
+          type: boolean
+        uptime:
+          type: integer
+      required:
+        - packetsProcessed
+        - alertsGenerated
+        - packetsPerSecond
+        - alertsPerSecond
+        - lastPacketTime
+        - isRunning
+        - uptime
+
+    UpdateStatsRequest:
+      type: object
+      properties:
+        packetsProcessed:
+          type: integer
+        alertsGenerated:
+          type: integer
+        isRunning:
+          type: boolean
+      required:
+        - packetsProcessed
+        - alertsGenerated
+        - isRunning
