@@ -8,10 +8,16 @@
 
 export * from "./alert";
 export * from "./alertSeverity";
+export * from "./checkIpRequest";
+export * from "./checkIpResponse";
 export * from "./createAlertRequest";
 export * from "./createAlertRequestSeverity";
 export * from "./getAlertsParams";
 export * from "./getAlertsSeverity";
+export * from "./getThreatIntelParams";
 export * from "./healthStatus";
 export * from "./iDSStats";
+export * from "./threatIntelEntry";
+export * from "./threatIntelStats";
+export * from "./threatIntelStatsCategoryCounts";
 export * from "./updateStatsRequest";

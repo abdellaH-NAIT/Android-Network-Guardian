@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -90,4 +89,63 @@ export const UpdateStatsResponse = zod.object({
   lastPacketTime: zod.date(),
   isRunning: zod.boolean(),
   uptime: zod.number(),
+});
+
+/**
+ * @summary Get all threat intelligence entries
+ */
+export const GetThreatIntelQueryParams = zod.object({
+  category: zod.coerce.string().optional(),
+  search: zod.coerce.string().optional(),
+});
+
+export const GetThreatIntelResponseItem = zod.object({
+  id: zod.number(),
+  ip: zod.string(),
+  category: zod.string(),
+  description: zod.string(),
+  riskScore: zod.number(),
+  country: zod.string(),
+  isp: zod.string(),
+  tags: zod.array(zod.string()),
+  hitCount: zod.number(),
+  lastSeen: zod.date(),
+  addedAt: zod.date(),
+});
+export const GetThreatIntelResponse = zod.array(GetThreatIntelResponseItem);
+
+/**
+ * @summary Check if an IP matches threat intel
+ */
+export const CheckIpBody = zod.object({
+  ip: zod.string(),
+});
+
+export const CheckIpResponse = zod.object({
+  matched: zod.boolean(),
+  entry: zod
+    .object({
+      id: zod.number(),
+      ip: zod.string(),
+      category: zod.string(),
+      description: zod.string(),
+      riskScore: zod.number(),
+      country: zod.string(),
+      isp: zod.string(),
+      tags: zod.array(zod.string()),
+      hitCount: zod.number(),
+      lastSeen: zod.date(),
+      addedAt: zod.date(),
+    })
+    .optional(),
+});
+
+/**
+ * @summary Get threat intel statistics
+ */
+export const GetThreatIntelStatsResponse = zod.object({
+  totalEntries: zod.number(),
+  totalHits: zod.number(),
+  categoryCounts: zod.record(zod.string(), zod.number()),
+  topHitIp: zod.string().optional(),
 });

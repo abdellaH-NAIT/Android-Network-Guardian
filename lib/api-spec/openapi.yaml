@@ -13,13 +13,14 @@ tags:
     description: IDS alert operations
   - name: stats
     description: IDS statistics operations
+  - name: threat-intel
+    description: Threat intelligence operations
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -124,6 +125,62 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/IDSStats"
+
+  /threat-intel:
+    get:
+      operationId: getThreatIntel
+      tags: [threat-intel]
+      summary: Get all threat intelligence entries
+      parameters:
+        - name: category
+          in: query
+          schema:
+            type: string
+        - name: search
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of threat intel entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ThreatIntelEntry"
+
+  /threat-intel/check:
+    post:
+      operationId: checkIp
+      tags: [threat-intel]
+      summary: Check if an IP matches threat intel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CheckIpRequest"
+      responses:
+        "200":
+          description: IP check result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CheckIpResponse"
+
+  /threat-intel/stats:
+    get:
+      operationId: getThreatIntelStats
+      tags: [threat-intel]
+      summary: Get threat intel statistics
+      responses:
+        "200":
+          description: Threat intel statistics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ThreatIntelStats"
 
 components:
   schemas:
@@ -246,3 +303,81 @@ components:
         - packetsProcessed
         - alertsGenerated
         - isRunning
+
+    ThreatIntelEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+        ip:
+          type: string
+        category:
+          type: string
+        description:
+          type: string
+        riskScore:
+          type: integer
+        country:
+          type: string
+        isp:
+          type: string
+        tags:
+          type: array
+          items:
+            type: string
+        hitCount:
+          type: integer
+        lastSeen:
+          type: string
+          format: date-time
+        addedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - ip
+        - category
+        - description
+        - riskScore
+        - country
+        - isp
+        - tags
+        - hitCount
+        - lastSeen
+        - addedAt
+
+    CheckIpRequest:
+      type: object
+      properties:
+        ip:
+          type: string
+      required:
+        - ip
+
+    CheckIpResponse:
+      type: object
+      properties:
+        matched:
+          type: boolean
+        entry:
+          $ref: "#/components/schemas/ThreatIntelEntry"
+      required:
+        - matched
+
+    ThreatIntelStats:
+      type: object
+      properties:
+        totalEntries:
+          type: integer
+        totalHits:
+          type: integer
+        categoryCounts:
+          type: object
+          additionalProperties:
+            type: integer
+        topHitIp:
+          type: string
+      required:
+        - totalEntries
+        - totalHits
+        - categoryCounts

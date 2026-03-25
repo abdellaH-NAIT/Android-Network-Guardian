@@ -11,8 +11,9 @@ import { useTheme } from "@/hooks/useTheme";
 import { useIDS } from "@/context/IDSContext";
 
 function NativeTabLayout() {
-  const { alerts } = useIDS();
+  const { alerts, threatIntelStats } = useIDS();
   const criticalCount = alerts.filter((a) => a.severity === "critical" || a.severity === "high").length;
+  const threatHits = threatIntelStats.totalHits;
 
   return (
     <NativeTabs>
@@ -24,6 +25,11 @@ function NativeTabLayout() {
         <Icon sf={{ default: "exclamationmark.triangle", selected: "exclamationmark.triangle.fill" }} />
         <Label>Alerts</Label>
         {criticalCount > 0 && <Badge>{criticalCount}</Badge>}
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="intel">
+        <Icon sf={{ default: "shield.lefthalf.filled", selected: "shield.lefthalf.filled.badge.checkmark" }} />
+        <Label>Intel</Label>
+        {threatHits > 0 && <Badge>{threatHits}</Badge>}
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="pipeline">
         <Icon sf={{ default: "cpu", selected: "cpu.fill" }} />
@@ -41,8 +47,9 @@ function ClassicTabLayout() {
   const theme = useTheme();
   const isIOS = Platform.OS === "ios";
   const isWeb = Platform.OS === "web";
-  const { alerts } = useIDS();
+  const { alerts, threatIntelStats } = useIDS();
   const criticalCount = alerts.filter((a) => a.severity === "critical" || a.severity === "high").length;
+  const threatHits = threatIntelStats.totalHits;
 
   return (
     <Tabs
@@ -91,6 +98,19 @@ function ClassicTabLayout() {
               <SymbolView name="exclamationmark.triangle.fill" tintColor={color} size={24} />
             ) : (
               <Ionicons name="warning" size={22} color={color} />
+            ),
+        }}
+      />
+      <Tabs.Screen
+        name="intel"
+        options={{
+          title: "Intel",
+          tabBarBadge: threatHits > 0 ? threatHits : undefined,
+          tabBarIcon: ({ color }) =>
+            isIOS ? (
+              <SymbolView name="shield.lefthalf.filled" tintColor={color} size={24} />
+            ) : (
+              <MaterialCommunityIcons name="database-alert" size={22} color={color} />
             ),
         }}
       />

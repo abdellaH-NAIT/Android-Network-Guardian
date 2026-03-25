@@ -5,7 +5,7 @@ import {
   StyleSheet,
   TouchableOpacity,
 } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { AlertItem } from "@/context/IDSContext";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { useTheme } from "@/hooks/useTheme";
@@ -20,8 +20,21 @@ function formatTime(iso: string) {
   return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
+const CATEGORY_COLORS: Record<string, string> = {
+  "C2 Server": "#FF3B30",
+  "Ransomware": "#FF2D55",
+  "Botnet": "#FF6B35",
+  "Phishing": "#FF9F0A",
+  "Brute Force": "#FFD60A",
+  "DDoS": "#BF5AF2",
+  "Scanner": "#64D2FF",
+  "Tor Exit Node": "#30D158",
+  "Cryptominer": "#34C759",
+};
+
 export function AlertCard({ alert, onDismiss }: AlertCardProps) {
   const theme = useTheme();
+  const isThreatIntel = !!alert.threatIntel;
 
   const borderColors: Record<string, string> = {
     critical: theme.danger,
@@ -30,21 +43,35 @@ export function AlertCard({ alert, onDismiss }: AlertCardProps) {
     low: theme.info,
   };
 
-  const borderColor = borderColors[alert.severity] ?? theme.accent;
+  const borderColor = isThreatIntel
+    ? (CATEGORY_COLORS[alert.threatIntel!.category] ?? theme.danger)
+    : (borderColors[alert.severity] ?? theme.accent);
 
   return (
     <View
       style={[
         styles.card,
         {
-          backgroundColor: theme.surface,
-          borderColor: theme.surfaceBorder,
+          backgroundColor: isThreatIntel
+            ? `${borderColor}14`
+            : theme.surface,
+          borderColor: isThreatIntel ? `${borderColor}40` : theme.surfaceBorder,
           borderLeftColor: borderColor,
         },
       ]}
     >
       <View style={styles.header}>
-        <StatusBadge severity={alert.severity} />
+        <View style={styles.headerLeft}>
+          <StatusBadge severity={alert.severity} />
+          {isThreatIntel && (
+            <View style={[styles.threatBadge, { backgroundColor: `${borderColor}25`, borderColor: `${borderColor}60` }]}>
+              <MaterialCommunityIcons name="shield-alert" size={11} color={borderColor} />
+              <Text style={[styles.threatBadgeText, { color: borderColor }]}>
+                {alert.threatIntel!.category}
+              </Text>
+            </View>
+          )}
+        </View>
         <View style={styles.headerRight}>
           <Text style={[styles.time, { color: theme.textMuted }]}>
             {formatTime(alert.timestamp)}
@@ -57,12 +84,35 @@ export function AlertCard({ alert, onDismiss }: AlertCardProps) {
         </View>
       </View>
 
-      <Text style={[styles.reason, { color: theme.text }]}>{alert.reason}</Text>
+      <Text style={[styles.reason, { color: isThreatIntel ? borderColor : theme.text }]}>
+        {alert.reason}
+      </Text>
+
+      {isThreatIntel && (
+        <Text style={[styles.threatDesc, { color: theme.textSecondary }]} numberOfLines={2}>
+          {alert.threatIntel!.description}
+        </Text>
+      )}
 
       <View style={styles.row}>
         <View style={styles.ipBlock}>
           <Text style={[styles.label, { color: theme.textMuted }]}>SRC</Text>
-          <Text style={[styles.ip, { color: theme.textSecondary }]}>{alert.srcIp}</Text>
+          <Text
+            style={[
+              styles.ip,
+              {
+                color: isThreatIntel ? borderColor : theme.textSecondary,
+                fontFamily: isThreatIntel ? "Inter_600SemiBold" : "Inter_400Regular",
+              },
+            ]}
+          >
+            {alert.srcIp}
+          </Text>
+          {isThreatIntel && (
+            <Text style={[styles.countryTag, { color: theme.textMuted }]}>
+              {alert.threatIntel!.country}
+            </Text>
+          )}
         </View>
         <Ionicons name="arrow-forward" size={12} color={theme.textMuted} />
         <View style={styles.ipBlock}>
@@ -81,10 +131,17 @@ export function AlertCard({ alert, onDismiss }: AlertCardProps) {
           <Text style={[styles.chipText, { color: theme.textSecondary }]}>{alert.packetSize}B</Text>
         </View>
         <View style={[styles.chip, { backgroundColor: theme.surfaceElevated }]}>
-          <Text style={[styles.chipText, { color: theme.accent }]}>
-            {(alert.score * 100).toFixed(0)}% confidence
+          <Text style={[styles.chipText, { color: isThreatIntel ? borderColor : theme.accent }]}>
+            {isThreatIntel
+              ? `Risk ${alert.threatIntel!.riskScore}/100`
+              : `${(alert.score * 100).toFixed(0)}% confidence`}
           </Text>
         </View>
+        {isThreatIntel && alert.threatIntel!.tags.slice(0, 2).map((tag) => (
+          <View key={tag} style={[styles.chip, { backgroundColor: `${borderColor}18` }]}>
+            <Text style={[styles.chipText, { color: `${borderColor}CC` }]}>#{tag}</Text>
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -105,10 +162,31 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+    flexWrap: "wrap",
+  },
   headerRight: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+  },
+  threatBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+  },
+  threatBadgeText: {
+    fontSize: 10,
+    fontFamily: "Inter_700Bold",
+    letterSpacing: 0.3,
   },
   time: {
     fontSize: 11,
@@ -120,6 +198,11 @@ const styles = StyleSheet.create({
   reason: {
     fontSize: 14,
     fontFamily: "Inter_600SemiBold",
+  },
+  threatDesc: {
+    fontSize: 12,
+    fontFamily: "Inter_400Regular",
+    lineHeight: 17,
   },
   row: {
     flexDirection: "row",
@@ -137,6 +220,10 @@ const styles = StyleSheet.create({
   },
   ip: {
     fontSize: 12,
+    fontFamily: "Inter_400Regular",
+  },
+  countryTag: {
+    fontSize: 10,
     fontFamily: "Inter_400Regular",
   },
   footer: {

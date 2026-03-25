@@ -8,8 +8,18 @@ import React, {
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Haptics from "expo-haptics";
+import { THREAT_INTEL_DB, lookupIp, type ThreatEntry } from "@/data/threatIntelDB";
 
 export type Severity = "low" | "medium" | "high" | "critical";
+
+export type ThreatIntelMatch = {
+  ip: string;
+  category: string;
+  description: string;
+  riskScore: number;
+  country: string;
+  tags: string[];
+};
 
 export type AlertItem = {
   id: number;
@@ -22,6 +32,7 @@ export type AlertItem = {
   severity: Severity;
   timestamp: string;
   packetSize: number;
+  threatIntel?: ThreatIntelMatch;
 };
 
 export type IDSStats = {
@@ -32,12 +43,17 @@ export type IDSStats = {
   lastPacketTime: string;
   isRunning: boolean;
   uptime: number;
+  threatIntelHits: number;
 };
+
+export type ThreatIntelEntry = ThreatEntry & { hitCount: number; lastSeen: string };
 
 type IDSContextType = {
   alerts: AlertItem[];
   stats: IDSStats;
   isEngineRunning: boolean;
+  threatIntelList: ThreatIntelEntry[];
+  threatIntelStats: { totalEntries: number; totalHits: number; categoryCounts: Record<string, number> };
   startEngine: () => void;
   stopEngine: () => void;
   clearAlerts: () => void;
@@ -52,6 +68,7 @@ const defaultStats: IDSStats = {
   lastPacketTime: new Date().toISOString(),
   isRunning: false,
   uptime: 0,
+  threatIntelHits: 0,
 };
 
 const IDSContext = createContext<IDSContextType | null>(null);
@@ -70,8 +87,14 @@ const REASONS = [
   "Malformed packet",
 ];
 
+const THREAT_IPS = THREAT_INTEL_DB.map((e) => e.ip);
+
 function randomIp() {
   return `${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+}
+
+function randomThreatIp(): string {
+  return THREAT_IPS[Math.floor(Math.random() * THREAT_IPS.length)];
 }
 
 function randomInt(min: number, max: number) {
@@ -85,31 +108,50 @@ function scoreToSeverity(score: number): Severity {
   return "low";
 }
 
+function buildThreatIntelHitCounts(): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const e of THREAT_INTEL_DB) {
+    counts[e.ip] = 0;
+  }
+  return counts;
+}
+
 let alertIdCounter = Date.now();
 
 export function IDSProvider({ children }: { children: React.ReactNode }) {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [stats, setStats] = useState<IDSStats>(defaultStats);
   const [isEngineRunning, setIsEngineRunning] = useState(false);
+  const [threatHitCounts, setThreatHitCounts] = useState<Record<string, number>>(buildThreatIntelHitCounts);
   const engineRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const statsRef = useRef(stats);
   statsRef.current = stats;
 
+  const threatHitCountsRef = useRef(threatHitCounts);
+  threatHitCountsRef.current = threatHitCounts;
+
   useEffect(() => {
     AsyncStorage.getItem("ids_alerts").then((raw) => {
       if (raw) {
-        try {
-          setAlerts(JSON.parse(raw));
-        } catch {}
+        try { setAlerts(JSON.parse(raw)); } catch {}
       }
     });
     AsyncStorage.getItem("ids_running").then((raw) => {
       if (raw === "true") startEngine();
     });
+    AsyncStorage.getItem("ids_threat_hits").then((raw) => {
+      if (raw) {
+        try { setThreatHitCounts(JSON.parse(raw)); } catch {}
+      }
+    });
   }, []);
 
   const saveAlerts = useCallback((a: AlertItem[]) => {
     AsyncStorage.setItem("ids_alerts", JSON.stringify(a.slice(0, 500)));
+  }, []);
+
+  const saveThreatHits = useCallback((counts: Record<string, number>) => {
+    AsyncStorage.setItem("ids_threat_hits", JSON.stringify(counts));
   }, []);
 
   const startEngine = useCallback(() => {
@@ -119,29 +161,61 @@ export function IDSProvider({ children }: { children: React.ReactNode }) {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
 
     engineRef.current = setInterval(() => {
-      const prev = statsRef.current;
       const packetsThisTick = randomInt(5, 30);
       const shouldAlert = Math.random() < 0.25;
+      const shouldUseThreatIp = Math.random() < 0.30;
 
       let newAlerts: AlertItem[] = [];
 
       if (shouldAlert) {
-        const score = Math.random() * 0.6 + 0.4;
+        const useThreatIp = shouldUseThreatIp;
+        const srcIp = useThreatIp ? randomThreatIp() : randomIp();
+        const dstIp = randomIp();
+
+        const threatMatch = lookupIp(srcIp);
+
+        let baseScore = Math.random() * 0.6 + 0.4;
+        let reason = REASONS[randomInt(0, REASONS.length - 1)];
+
+        if (threatMatch) {
+          baseScore = Math.min(1.0, threatMatch.riskScore / 100 + Math.random() * 0.1);
+          reason = `Threat Intel Match: ${threatMatch.category}`;
+        }
+
+        const score = parseFloat(baseScore.toFixed(2));
+
         const alert: AlertItem = {
           id: ++alertIdCounter,
-          srcIp: randomIp(),
-          dstIp: randomIp(),
+          srcIp,
+          dstIp,
           dstPort: randomInt(1, 65535),
           protocol: PROTOCOLS[randomInt(0, PROTOCOLS.length - 1)],
-          reason: REASONS[randomInt(0, REASONS.length - 1)],
-          score: parseFloat(score.toFixed(2)),
+          reason,
+          score,
           severity: scoreToSeverity(score),
           timestamp: new Date().toISOString(),
           packetSize: randomInt(64, 1500),
+          threatIntel: threatMatch
+            ? {
+                ip: threatMatch.ip,
+                category: threatMatch.category,
+                description: threatMatch.description,
+                riskScore: threatMatch.riskScore,
+                country: threatMatch.country,
+                tags: threatMatch.tags,
+              }
+            : undefined,
         };
         newAlerts = [alert];
 
-        if (score >= 0.7) {
+        if (threatMatch) {
+          setThreatHitCounts((prev) => {
+            const next = { ...prev, [srcIp]: (prev[srcIp] ?? 0) + 1 };
+            saveThreatHits(next);
+            return next;
+          });
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+        } else if (score >= 0.7) {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
         }
       }
@@ -152,17 +226,21 @@ export function IDSProvider({ children }: { children: React.ReactNode }) {
         return merged;
       });
 
-      setStats((prev) => ({
-        packetsProcessed: prev.packetsProcessed + packetsThisTick,
-        alertsGenerated: prev.alertsGenerated + newAlerts.length,
-        packetsPerSecond: packetsThisTick,
-        alertsPerSecond: newAlerts.length,
-        lastPacketTime: new Date().toISOString(),
-        isRunning: true,
-        uptime: prev.uptime + 1,
-      }));
+      setStats((prev) => {
+        const hits = newAlerts.filter((a) => a.threatIntel).length;
+        return {
+          packetsProcessed: prev.packetsProcessed + packetsThisTick,
+          alertsGenerated: prev.alertsGenerated + newAlerts.length,
+          packetsPerSecond: packetsThisTick,
+          alertsPerSecond: newAlerts.length,
+          lastPacketTime: new Date().toISOString(),
+          isRunning: true,
+          uptime: prev.uptime + 1,
+          threatIntelHits: prev.threatIntelHits + hits,
+        };
+      });
     }, 1000);
-  }, [saveAlerts]);
+  }, [saveAlerts, saveThreatHits]);
 
   const stopEngine = useCallback(() => {
     if (engineRef.current) {
@@ -178,7 +256,7 @@ export function IDSProvider({ children }: { children: React.ReactNode }) {
   const clearAlerts = useCallback(() => {
     setAlerts([]);
     saveAlerts([]);
-    setStats((prev) => ({ ...prev, alertsGenerated: 0 }));
+    setStats((prev) => ({ ...prev, alertsGenerated: 0, threatIntelHits: 0 }));
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
   }, [saveAlerts]);
 
@@ -192,14 +270,40 @@ export function IDSProvider({ children }: { children: React.ReactNode }) {
   }, [saveAlerts]);
 
   useEffect(() => {
-    return () => {
-      if (engineRef.current) clearInterval(engineRef.current);
-    };
+    return () => { if (engineRef.current) clearInterval(engineRef.current); };
   }, []);
+
+  const threatIntelList: ThreatIntelEntry[] = THREAT_INTEL_DB.map((e) => ({
+    ...e,
+    hitCount: threatHitCounts[e.ip] ?? 0,
+    lastSeen: new Date().toISOString(),
+  })).sort((a, b) => b.riskScore - a.riskScore);
+
+  const categoryCounts: Record<string, number> = {};
+  for (const e of threatIntelList) {
+    categoryCounts[e.category] = (categoryCounts[e.category] ?? 0) + 1;
+  }
+  const totalHits = Object.values(threatHitCounts).reduce((s, v) => s + v, 0);
+
+  const threatIntelStats = {
+    totalEntries: THREAT_INTEL_DB.length,
+    totalHits,
+    categoryCounts,
+  };
 
   return (
     <IDSContext.Provider
-      value={{ alerts, stats, isEngineRunning, startEngine, stopEngine, clearAlerts, removeAlert }}
+      value={{
+        alerts,
+        stats,
+        isEngineRunning,
+        threatIntelList,
+        threatIntelStats,
+        startEngine,
+        stopEngine,
+        clearAlerts,
+        removeAlert,
+      }}
     >
       {children}
     </IDSContext.Provider>
